@@ -6,12 +6,15 @@ The engine is intentionally separate from `github.com/dlukt/dnd5e`:
 - `dnd5e` provides SRD-backed reference data and lightweight helpers.
 - `dnd5e-engine` provides canonical runtime state, ruleset orchestration, commands, and events.
 
-Current foundation:
+Current milestone coverage:
 - Edition-aware ruleset abstraction
 - 2014 SRD ruleset bootstrap
 - SRD content adapter
-- Canonical game and encounter state
+- Canonical game, encounter, and character state
 - Deterministic command -> result -> event flow
 - Initial encounter lifecycle commands
+- Character-derived combat and spellcasting stats
+- Equipment validation and application
+- Short and long rest resource recovery
 
 See `docs/` for the PRD, technical spec, and implementation plan.

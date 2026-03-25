@@ -30,9 +30,11 @@ type ActorState struct {
 	Kind               ActorKind         `json:"kind"`
 	HitPoints          int               `json:"hit_points"`
 	MaxHitPoints       int               `json:"max_hit_points"`
+	ArmorClass         int               `json:"armor_class"`
 	InitiativeModifier int               `json:"initiative_modifier"`
 	Conditions         []string          `json:"conditions,omitempty"`
 	Metadata           map[string]string `json:"metadata,omitempty"`
+	Character          *CharacterState   `json:"character,omitempty"`
 }
 
 // InitiativeEntry defines turn order for an encounter.
@@ -59,22 +61,29 @@ type GameState struct {
 	Encounter EncounterState         `json:"encounter"`
 }
 
+func (a ActorState) clone() ActorState {
+	clone := a
+	if a.Conditions != nil {
+		clone.Conditions = append([]string(nil), a.Conditions...)
+	}
+	if a.Metadata != nil {
+		clone.Metadata = make(map[string]string, len(a.Metadata))
+		for key, value := range a.Metadata {
+			clone.Metadata[key] = value
+		}
+	}
+	if a.Character != nil {
+		clone.Character = a.Character.clone()
+	}
+	return clone
+}
+
 // Clone returns a deep-enough copy for deterministic state transitions.
 func (s GameState) Clone() GameState {
 	clone := s
 	clone.Actors = make(map[ActorID]ActorState, len(s.Actors))
 	for id, actor := range s.Actors {
-		actorClone := actor
-		if actor.Conditions != nil {
-			actorClone.Conditions = append([]string(nil), actor.Conditions...)
-		}
-		if actor.Metadata != nil {
-			actorClone.Metadata = make(map[string]string, len(actor.Metadata))
-			for key, value := range actor.Metadata {
-				actorClone.Metadata[key] = value
-			}
-		}
-		clone.Actors[id] = actorClone
+		clone.Actors[id] = actor.clone()
 	}
 	clone.Encounter.Initiative = append([]InitiativeEntry(nil), s.Encounter.Initiative...)
 	return clone

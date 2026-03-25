@@ -24,6 +24,9 @@ func (Ruleset2014) Version() dnd5e.Version { return dnd5e.Version2014 }
 
 // Apply resolves initial foundation commands.
 func (r Ruleset2014) Apply(state GameState, command Command, deps Dependencies) (Result, error) {
+	if command == nil {
+		return Result{}, fmt.Errorf("command is required")
+	}
 	if err := deps.validate(r.Version()); err != nil {
 		return Result{}, err
 	}
@@ -50,20 +53,26 @@ func (r Ruleset2014) Apply(state GameState, command Command, deps Dependencies) 
 
 	switch cmd := command.(type) {
 	case RegisterActorCommand:
-		return r.applyRegisterActor(next, cmd)
+		return r.applyRegisterActor(next, cmd, deps.Content)
 	case StartEncounterCommand:
 		return r.applyStartEncounter(next, cmd, deps)
 	case AdvanceTurnCommand:
 		return r.applyAdvanceTurn(next)
 	case OverrideHitPointsCommand:
 		return r.applyOverrideHitPoints(next, cmd)
+	case EquipItemCommand:
+		return r.applyEquipItem(next, cmd, deps.Content)
+	case ShortRestCommand:
+		return r.applyShortRest(next, cmd)
+	case LongRestCommand:
+		return r.applyLongRest(next, cmd)
 	default:
 		return Result{}, fmt.Errorf("unsupported command kind %q", command.Kind())
 	}
 }
 
-func (Ruleset2014) applyRegisterActor(state GameState, command RegisterActorCommand) (Result, error) {
-	actor := command.Actor
+func (r Ruleset2014) applyRegisterActor(state GameState, command RegisterActorCommand, content ContentProvider) (Result, error) {
+	actor := command.Actor.clone()
 	if actor.ID == "" {
 		return Result{}, fmt.Errorf("actor id is required")
 	}
@@ -73,15 +82,30 @@ func (Ruleset2014) applyRegisterActor(state GameState, command RegisterActorComm
 	if actor.Kind == "" {
 		return Result{}, fmt.Errorf("actor kind is required")
 	}
-	if actor.MaxHitPoints < 0 || actor.HitPoints < 0 {
+	if actor.HitPoints < 0 || actor.MaxHitPoints < 0 {
 		return Result{}, fmt.Errorf("hit points cannot be negative")
 	}
 	if actor.MaxHitPoints > 0 && actor.HitPoints > actor.MaxHitPoints {
 		return Result{}, fmt.Errorf("hit points %d exceed max hit points %d", actor.HitPoints, actor.MaxHitPoints)
 	}
+	if actor.ArmorClass < 0 {
+		return Result{}, fmt.Errorf("armor class cannot be negative")
+	}
 	if _, exists := state.Actors[actor.ID]; exists {
 		return Result{}, fmt.Errorf("actor %q already exists", actor.ID)
 	}
+
+	if actor.Character != nil {
+		if actor.Kind != ActorKindCharacter {
+			return Result{}, fmt.Errorf("only character actors can include character state")
+		}
+		derived, err := r.deriveCharacterActor(actor, content, true, command.ExplicitArmorClass)
+		if err != nil {
+			return Result{}, err
+		}
+		actor = derived
+	}
+
 	state.Actors[actor.ID] = actor
 	return Result{
 		State: state,

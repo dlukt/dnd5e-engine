@@ -2,13 +2,18 @@ package dnd5eengine
 
 import "github.com/dlukt/dnd5e"
 
-// ContentProvider exposes the SRD-backed content required by the engine.
+// ContentProvider exposes the game content required by the engine.
 type ContentProvider interface {
 	Version() dnd5e.Version
 	GetClass(index string) (*dnd5e.Class, bool)
 	GetMonster(index string) (*dnd5e.Monster, bool)
 	GetSpell(index string) (*dnd5e.Spell, bool)
 	SRD() *dnd5e.SRD
+}
+
+// EquipmentProvider exposes optional equipment lookup support.
+type EquipmentProvider interface {
+	GetEquipment(index string) (*dnd5e.Equipment, bool)
 }
 
 // SRDContentProvider adapts the dnd5e data package to the engine content API.
@@ -62,6 +67,15 @@ func (p *SRDContentProvider) GetSpell(index string) (*dnd5e.Spell, bool) {
 		return nil, false
 	}
 	value := p.srd.GetSpell(index)
+	return value, value != nil
+}
+
+// GetEquipment returns an equipment item by SRD index.
+func (p *SRDContentProvider) GetEquipment(index string) (*dnd5e.Equipment, bool) {
+	if p == nil || p.srd == nil {
+		return nil, false
+	}
+	value := p.srd.GetEquipment(index)
 	return value, value != nil
 }
 
